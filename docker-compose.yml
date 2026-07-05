@@ -1,0 +1,12 @@
+name: my-me
+
+services:
+  my-me:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: my-me:latest
+    container_name: my-me
+    ports:
+      - "8080:80"
+    restart: unless-stopped
