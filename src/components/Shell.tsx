@@ -1,4 +1,6 @@
-import { Cable, Home, MessageCircle, Sparkles, UsersRound } from 'lucide-react';
+import { Cable, Home, MessageCircle, Settings2, Sparkles, UsersRound } from 'lucide-react';
+import { useState } from 'react';
+import { AiSettingsModal } from '@/components/AiSettingsModal';
 import type { AppView } from '@/types';
 import { useMvpStore } from '@/store';
 
@@ -19,6 +21,7 @@ export function Shell({ children }: ShellProps) {
   const setView = useMvpStore((state) => state.setView);
   const child = useMvpStore((state) => state.child);
   const resetExperience = useMvpStore((state) => state.resetExperience);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   return (
     <main className="min-h-screen overflow-hidden bg-[#f3eee6] text-[#312a22]">
@@ -49,6 +52,16 @@ export function Shell({ children }: ShellProps) {
                 );
               })}
             </nav>
+            <div className="mt-5 space-y-2">
+              <button className="nav-button" onClick={() => setSettingsOpen(true)} type="button">
+                <Settings2 size={18} />
+                <span>AI 配置</span>
+              </button>
+              <a className="nav-button" href="https://wj.qq.com/" rel="noreferrer" target="_blank">
+                <span className="text-lg leading-none">↗</span>
+                <span>反馈内测</span>
+              </a>
+            </div>
           </div>
 
           <div className="rounded-[26px] bg-[#3a3026] p-4 text-[#f8efe1] shadow-inner">
@@ -67,7 +80,12 @@ export function Shell({ children }: ShellProps) {
               <p className="text-[10px] tracking-[0.34em] text-[#8d7d68]">MY LITTLE SELF</p>
               <h1 className="text-xl font-light">我的小我</h1>
             </div>
-            <span className="rounded-full bg-[#3a3026] px-3 py-1 text-xs text-[#f8efe1]">{child.stage}</span>
+            <div className="flex items-center gap-2">
+              <button className="icon-button" onClick={() => setSettingsOpen(true)} type="button" aria-label="AI 配置">
+                <Settings2 size={17} />
+              </button>
+              <span className="rounded-full bg-[#3a3026] px-3 py-1 text-xs text-[#f8efe1]">{child.stage}</span>
+            </div>
           </header>
 
           <div className="min-h-0 flex-1">{children}</div>
@@ -91,6 +109,7 @@ export function Shell({ children }: ShellProps) {
           </nav>
         </div>
       </section>
+      <AiSettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </main>
   );
 }

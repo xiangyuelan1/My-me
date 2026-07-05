@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createAlphaResult, inferObjectLabel } from './alphaLogic';
 import { absorbSignal, awakenChild, createGrowthSignal, deriveStage, initialState } from './mvpLogic';
 import { deriveDreamLocations, deriveMemoryEdges, deriveMemoryNodes, deriveRoomArtifacts } from './wonderDerivations';
 
@@ -39,5 +40,19 @@ describe('mvpLogic', () => {
     expect(nodes[0].label).toBe(signals[0].label);
     expect(edges.every((edge) => edge.from.startsWith('node-') && edge.to.startsWith('node-'))).toBe(true);
     expect(locations.some((location) => location.childIds.includes('rain'))).toBe(true);
+  });
+
+  it('Alpha 即时成效会生成可分享但不含原文的抽象结果', () => {
+    const signal = createGrowthSignal('这是一个非常私密的原文片段，希望你温柔一点', 'm-test');
+    const result = createAlphaResult({ child: initialState.child, signal, source: 'local' });
+
+    expect(result.trait).toBe(signal.label);
+    expect(result.privacyNote).toContain('不会复述');
+    expect(result.birthCardText).not.toContain('非常私密的原文片段');
+  });
+
+  it('Alpha 物件会从气质标签稳定推导', () => {
+    expect(inferObjectLabel('偏爱温柔慢速表达')).toContain('软灯');
+    expect(inferObjectLabel('想替你看看世界')).toContain('小窗');
   });
 });

@@ -1,3 +1,4 @@
+import type { AiGrowthResult } from './aiClient';
 import type { ChildProfile, ConversationMessage, GrowthSignal, MvpState, SocialEvent } from './types';
 
 const storageKey = 'my-little-self:mvp-state:v1';
@@ -150,6 +151,18 @@ export function createChildReply(userText: string, child: ChildProfile, newSigna
     content: `${name}记住的不是你的具体秘密，而是这种“${newSignal.label}”的感觉。我会把它变成我的气质，不拿去对别人讲。`,
     createdAt: new Date().toISOString(),
     extractedSignalIds: [newSignal.id],
+    meta: { source: 'local' },
+  };
+}
+
+export function createAiChildReply(result: AiGrowthResult, signalId: string): ConversationMessage {
+  return {
+    id: crypto.randomUUID(),
+    sender: 'child',
+    content: result.reply,
+    createdAt: new Date().toISOString(),
+    extractedSignalIds: [signalId],
+    meta: { source: 'ai' },
   };
 }
 

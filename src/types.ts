@@ -32,6 +32,21 @@ export interface ConversationMessage {
   content: string;
   createdAt: string;
   extractedSignalIds: string[];
+  meta?: {
+    source?: 'ai' | 'local';
+    fallbackReason?: string;
+  };
+}
+
+export interface AlphaAwakeningResult {
+  id: string;
+  title: string;
+  trait: string;
+  objectLabel: string;
+  privacyNote: string;
+  birthCardText: string;
+  source: 'ai' | 'local';
+  createdAt: string;
 }
 
 export interface GrowthSignal {
@@ -78,4 +93,8 @@ export interface MvpState {
   hardware: HardwareEndpoint;
   activeView: AppView;
   hasCompletedAwakening: boolean;
+  latestAlphaResult?: AlphaAwakeningResult;
+  isSendingMessage?: boolean;
+  aiStatus?: 'idle' | 'using-ai' | 'fallback' | 'error';
+  aiNotice?: string;
 }
