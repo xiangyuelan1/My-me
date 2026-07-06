@@ -65,6 +65,7 @@ button:disabled { cursor: not-allowed; opacity: .58; transform: none !important;
 
 .orb-whisper, .artifact-popover { position: absolute; z-index: 12; max-width: 300px; border: 1px solid rgba(255,255,255,.74); border-radius: 28px; background: rgba(255,250,241,.82); padding: 16px; color: #4d4032; box-shadow: 0 22px 70px rgba(70,52,32,.18); backdrop-filter: blur(18px); }
 .orb-whisper { left: 48%; top: 33%; transform: translateX(-50%); }
+.room-echo-whisper { position: absolute; left: 8%; bottom: 34%; z-index: 8; max-width: 330px; border: 1px solid rgba(255,255,255,.68); border-radius: 28px; background: rgba(255,250,241,.64); padding: 16px; color: #5d4f3f; box-shadow: 0 18px 60px rgba(70,52,32,.12); backdrop-filter: blur(18px); font-size: 13px; line-height: 1.8; }
 .artifact-popover { right: 7%; bottom: 24%; }
 .artifact-popover h3 { margin: 8px 0; font-size: 22px; font-weight: 300; }
 .artifact-popover p { margin: 0; font-size: 13px; line-height: 1.8; }
@@ -72,6 +73,7 @@ button:disabled { cursor: not-allowed; opacity: .58; transform: none !important;
 .room-artifact-layer { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
 .room-artifact { position: absolute; width: 44px; height: 44px; transform: translate(-50%,-50%); border: 1px solid rgba(255,255,255,.72); border-radius: 18px; background: rgba(255,250,241,.64); color: #6a5239; box-shadow: 0 14px 40px rgba(82,60,36,.14), inset 0 0 18px rgba(255,255,255,.54); pointer-events: auto; transition: transform .25s ease, box-shadow .25s ease; }
 .room-artifact:hover { transform: translate(-50%,-50%) scale(1.12) rotate(-4deg); box-shadow: 0 20px 55px rgba(82,60,36,.22); }
+.room-artifact-temporary { border-style: dashed; opacity: .78; animation: echoFloat 4.8s ease-in-out infinite; }
 .room-artifact-lamp { border-radius: 50% 50% 18px 18px; } .room-artifact-door { border-radius: 22px 22px 6px 6px; } .room-artifact-fabric { border-radius: 8px 22px 22px 8px; } .room-artifact-telescope { border-radius: 999px; }
 
 .alpha-result-card { border-radius: 30px; border: 1px solid rgba(232,205,160,.8); background: linear-gradient(135deg, rgba(255,248,232,.86), rgba(255,255,255,.52)); padding: 18px; box-shadow: 0 18px 55px rgba(117,80,38,.12); backdrop-filter: blur(18px); }
@@ -136,6 +138,7 @@ button:disabled { cursor: not-allowed; opacity: .58; transform: none !important;
 @keyframes breathe { 0%,100% { transform: translate(-50%,-50%) scale(.96); opacity: .78; } 50% { transform: translate(-50%,-50%) scale(1.06); opacity: 1; } }
 @keyframes devicePulse { 0%,100% { transform: scale(.94); opacity: .72; } 50% { transform: scale(1.08); opacity: 1; } }
 @keyframes driftDust { from { background-position: 0 0; } to { background-position: 54px -108px; } }
+@keyframes echoFloat { 0%,100% { opacity: .58; filter: blur(.2px); } 50% { opacity: .92; filter: blur(0); } }
 @keyframes ringPulse { 0%,100% { transform: scale(.94); opacity: .35; } 50% { transform: scale(1.06); opacity: .8; } }
 @keyframes syncFlow { from { transform: translateX(-25%); } to { transform: translateX(25%); } }
 

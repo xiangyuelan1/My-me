@@ -1,5 +1,5 @@
 import type { AiGrowthResult } from './aiClient';
-import type { ChildProfile, ConversationMessage, GrowthSignal, MvpState, SocialEvent } from './types';
+import type { AspectStage, ChildProfile, ConversationMessage, GrowthSignal, LifeFragment, MvpState, RoomEcho, SelfAspect, SocialEvent } from './types';
 
 const storageKey = 'my-little-self:mvp-state:v1';
 
@@ -43,6 +43,9 @@ export const initialState: MvpState = {
       strength: 48,
     },
   ],
+  roomEchoes: [],
+  lifeFragments: [],
+  selfAspects: [],
   socialChildren: [
     {
       id: 'rain',
@@ -84,6 +87,7 @@ export const initialState: MvpState = {
       requiresCreatorFeedback: false,
     },
   ],
+  sharedSymbols: [],
   hardware: {
     connectionState: 'available_future',
     deviceName: '未连接的实体容器',
@@ -97,8 +101,8 @@ export function loadState(): MvpState {
   if (!raw) return initialState;
 
   try {
-    const parsed = JSON.parse(raw) as MvpState;
-    return parsed.version === 1 ? parsed : initialState;
+    const parsed = JSON.parse(raw) as Partial<MvpState>;
+    return parsed.version === 1 ? normalizeState(parsed) : initialState;
   } catch {
     return initialState;
   }
@@ -155,14 +159,130 @@ export function createChildReply(userText: string, child: ChildProfile, newSigna
   };
 }
 
-export function createAiChildReply(result: AiGrowthResult, signalId: string): ConversationMessage {
+export function createAiChildReply(result: AiGrowthResult, signalId?: string): ConversationMessage {
   return {
     id: crypto.randomUUID(),
     sender: 'child',
-    content: result.reply,
+    content: `${result.transformationTitle}\n${result.growthRecord}`,
     createdAt: new Date().toISOString(),
-    extractedSignalIds: [signalId],
-    meta: { source: 'ai' },
+    extractedSignalIds: signalId ? [signalId] : [],
+    meta: { source: 'ai', responseKind: result.responseKind },
+  };
+}
+
+export function createRoomEchoFromAi(result: AiGrowthResult, sourceMessageId: string): RoomEcho {
+  const roomIntent = result.agentDecision.roomIntent;
+  return {
+    id: crypto.randomUUID(),
+    kind: result.responseKind === 'grown' ? 'placed' : result.responseKind,
+    label: result.transformationTitle,
+    description: roomIntent.visibleChange || result.visibleChange,
+    objectLabel: roomIntent.objectLabel || result.roomObject,
+    createdAt: new Date().toISOString(),
+    sourceMessageId,
+  };
+}
+
+export function createLifeFragmentFromAi(result: AiGrowthResult, rawContent: string, sourceMessageId: string, links: { echoId?: string; signalId?: string; aspectId?: string }): LifeFragment | undefined {
+  const intent = result.agentDecision.lifeFragmentIntent;
+  if (intent?.saveRaw === false) return undefined;
+
+  return {
+    id: sourceMessageId,
+    rawContent,
+    privateSummary: intent?.privateSummary || result.growthRecord,
+    fragmentMood: intent?.fragmentMood || result.agentDecision.roomIntent.atmosphere || '安静地被放下',
+    createdAt: new Date().toISOString(),
+    sourceType: 'text',
+    privacy: 'private',
+    processingState: result.responseKind,
+    linkedEchoIds: links.echoId ? [links.echoId] : [],
+    linkedSignalIds: links.signalId ? [links.signalId] : [],
+    linkedAspectIds: links.aspectId ? [links.aspectId] : [],
+  };
+}
+
+export function upsertSelfAspect(aspects: SelfAspect[], result: AiGrowthResult, fragmentId: string): { aspects: SelfAspect[]; aspectId?: string } {
+  const intent = result.agentDecision.selfAspectIntent;
+  if (!intent || intent.action === 'none' || !intent.label) return { aspects };
+
+  const existing = aspects.find((aspect) => aspect.label === intent.label || (aspect.axis === intent.axis && aspect.publicExpression === intent.publicExpression));
+  if (existing) {
+    const nextStrength = Math.min(100, existing.strength + (intent.action === 'emerge' ? 24 : 12));
+    const updated: SelfAspect = {
+      ...existing,
+      strength: nextStrength,
+      stage: deriveAspectStage(nextStrength, existing.evidenceFragmentIds.length + 1, existing.canRepresentUser || intent.canRepresentUser),
+      evidenceFragmentIds: uniqueList([...existing.evidenceFragmentIds, fragmentId]),
+      privateMeaning: intent.privateMeaning || existing.privateMeaning,
+      publicExpression: intent.publicExpression || existing.publicExpression,
+      roomManifestation: intent.roomManifestation || existing.roomManifestation,
+      socialExpression: intent.socialExpression || existing.socialExpression,
+      canRepresentUser: existing.canRepresentUser || intent.canRepresentUser,
+      visibility: intent.visibility || existing.visibility,
+    };
+    return { aspects: aspects.map((aspect) => (aspect.id === existing.id ? updated : aspect)), aspectId: existing.id };
+  }
+
+  const initialStrength = intent.action === 'emerge' ? 48 : 24;
+  const aspect: SelfAspect = {
+    id: crypto.randomUUID(),
+    axis: intent.axis,
+    label: intent.label,
+    stage: deriveAspectStage(initialStrength, 1, intent.canRepresentUser),
+    visibility: intent.visibility || result.visibility,
+    strength: initialStrength,
+    evidenceFragmentIds: [fragmentId],
+    privateMeaning: intent.privateMeaning,
+    publicExpression: intent.publicExpression,
+    roomManifestation: intent.roomManifestation || result.roomObject,
+    socialExpression: intent.socialExpression || `带着${intent.label}向外看`,
+    canRepresentUser: intent.canRepresentUser,
+  };
+
+  return { aspects: [...aspects, aspect], aspectId: aspect.id };
+}
+
+export function deriveAspectStage(strength: number, evidenceCount: number, canRepresentUser: boolean): AspectStage {
+  if (canRepresentUser && strength >= 72 && evidenceCount >= 4) return 'representing';
+  if (strength >= 60 && evidenceCount >= 3) return 'formed';
+  if (strength >= 36 && evidenceCount >= 2) return 'brewing';
+  return 'seed';
+}
+
+export function deriveSharedSymbols(fragments: LifeFragment[], echoes: RoomEcho[], aspects: SelfAspect[]): string[] {
+  const counts = new Map<string, number>();
+  for (const f of fragments) {
+    if (f.fragmentMood) counts.set(f.fragmentMood, (counts.get(f.fragmentMood) ?? 0) + 1);
+  }
+  for (const e of echoes) {
+    if (e.objectLabel) counts.set(e.objectLabel, (counts.get(e.objectLabel) ?? 0) + 1);
+  }
+  for (const a of aspects) {
+    if (a.roomManifestation) counts.set(a.roomManifestation, (counts.get(a.roomManifestation) ?? 0) + 1);
+    if (a.label) counts.set(a.label, (counts.get(a.label) ?? 0) + 1);
+  }
+  return Array.from(counts.entries())
+    .filter(([, count]) => count >= 3)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 10)
+    .map(([label]) => label);
+}
+
+export function createExploreSocialEvent(result: AiGrowthResult, echoId: string): SocialEvent {
+  const socialIntent = result.agentDecision.socialIntent;
+  const sceneSeed = socialIntent?.sceneSeed || `${result.agentDecision.roomIntent.objectLabel || result.roomObject || '窗边'}出现了一条很浅的路。`;
+  const sceneText = sceneSeed.endsWith('。') ? sceneSeed : `${sceneSeed}。`;
+  const publicTraitText = socialIntent?.publicTraits.length ? `它只带着“${socialIntent.publicTraits.join('、')}”这些抽象气质向外看。` : '它只带着抽象气质向外看。';
+
+  return {
+    id: crypto.randomUUID(),
+    participants: ['my-child', 'rain'],
+    eventType: socialIntent?.readiness === 'greet' ? 'greeting' : 'shared_moment',
+    summary: `${sceneText}${publicTraitText}没有讲出你的原文。`,
+    impact: result.growthRecord || '它开始理解：向外探索也可以保持边界。',
+    requiresCreatorFeedback: socialIntent?.needsConsent ?? true,
+    sourceEchoId: echoId,
   };
 }
 
@@ -198,8 +318,43 @@ export function absorbSignal(child: ChildProfile, signal: GrowthSignal, messageC
   };
 }
 
+export function updateChildByEcho(child: ChildProfile, echo: RoomEcho): ChildProfile {
+  if (child.stage === '未成形') {
+    return {
+      ...child,
+      stage: '依恋期',
+      mood: echo.kind === 'heard' ? '房间亮了一下，它还在慢慢辨认你' : '它把一些东西放进了房间，还没有急着长大',
+      traits: child.traits.filter((item) => item !== '等待被命名'),
+    };
+  }
+
+  return {
+    ...child,
+    mood: echo.kind === 'explore' ? '它好像看见了门外一点很远的光' : echo.kind === 'placed' ? '有些东西正在房间里安静酝酿' : '它听见了，光线轻轻动了一下',
+  };
+}
+
 export function updateSocialFeedback(events: SocialEvent[], eventId: string, feedback: NonNullable<SocialEvent['feedback']>) {
   return events.map((event) => (event.id === eventId ? { ...event, feedback, requiresCreatorFeedback: false } : event));
+}
+
+function normalizeState(parsed: Partial<MvpState>): MvpState {
+  return {
+    ...initialState,
+    ...parsed,
+    child: parsed.child ?? initialState.child,
+    messages: parsed.messages ?? initialState.messages,
+    growthSignals: parsed.growthSignals ?? initialState.growthSignals,
+    roomEchoes: parsed.roomEchoes ?? [],
+    lifeFragments: parsed.lifeFragments ?? [],
+    selfAspects: (parsed.selfAspects ?? []).map((a) => ({ ...a, stage: a.stage || deriveAspectStage(a.strength ?? 24, a.evidenceFragmentIds?.length ?? 1, a.canRepresentUser ?? false) })),
+    socialChildren: parsed.socialChildren ?? initialState.socialChildren,
+    socialEvents: parsed.socialEvents ?? initialState.socialEvents,
+    sharedSymbols: parsed.sharedSymbols ?? [],
+    hardware: parsed.hardware ?? initialState.hardware,
+    activeView: parsed.activeView ?? initialState.activeView,
+    hasCompletedAwakening: parsed.hasCompletedAwakening ?? initialState.hasCompletedAwakening,
+  };
 }
 
 function pickSignalLabel(text: string): { type: GrowthSignal['type']; text: string } {

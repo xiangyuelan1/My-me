@@ -2,19 +2,31 @@ import { ArrowRight, ShieldCheck } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { AlphaResultPanel } from '@/components/AlphaResultPanel';
 import { BirthCardModal } from '@/components/BirthCardModal';
+import { maybeGenerateRecall } from '@/recallBehavior';
 import { useMvpStore } from '@/store';
-import { deriveRoomArtifacts, touchPhrase, type RoomArtifact } from '@/wonderDerivations';
+import { deriveRoomArtifacts, deriveRoomEchoArtifacts, touchPhrase, type RoomArtifact } from '@/wonderDerivations';
 
 export function RoomView() {
   const child = useMvpStore((state) => state.child);
   const growthSignals = useMvpStore((state) => state.growthSignals);
+  const roomEchoes = useMvpStore((state) => state.roomEchoes);
   const hasCompletedAwakening = useMvpStore((state) => state.hasCompletedAwakening);
   const latestAlphaResult = useMvpStore((state) => state.latestAlphaResult);
   const aiNotice = useMvpStore((state) => state.aiNotice);
   const isSendingMessage = useMvpStore((state) => state.isSendingMessage);
   const sendMessage = useMvpStore((state) => state.sendMessage);
   const setView = useMvpStore((state) => state.setView);
-  const artifacts = useMemo(() => deriveRoomArtifacts(growthSignals), [growthSignals]);
+  const stableArtifacts = useMemo(() => deriveRoomArtifacts(growthSignals), [growthSignals]);
+  const echoArtifacts = useMemo(() => deriveRoomEchoArtifacts(roomEchoes), [roomEchoes]);
+  const artifacts = useMemo(() => [...stableArtifacts, ...echoArtifacts], [stableArtifacts, echoArtifacts]);
+  const latestEcho = roomEchoes.at(-1);
+  // 进入房间时有概率触发一次回忆，不随 re-render 重新生成
+  const recall = useMemo(() => maybeGenerateRecall(
+    useMvpStore.getState().lifeFragments,
+    useMvpStore.getState().roomEchoes,
+    useMvpStore.getState().selfAspects,
+    useMvpStore.getState().sharedSymbols,
+  ), []);
   const [text, setText] = useState('');
   const [touchText, setTouchText] = useState('');
   const [birthOpen, setBirthOpen] = useState(false);
@@ -28,7 +40,7 @@ export function RoomView() {
   };
 
   const touchOrb = () => {
-    setTouchText(touchPhrase(child.stage));
+    setTouchText(latestEcho?.description || touchPhrase(child.stage));
     window.setTimeout(() => setTouchText(''), 2600);
   };
 
@@ -51,6 +63,12 @@ export function RoomView() {
             </div>
           </button>
           {touchText ? <div className="orb-whisper">{touchText}</div> : null}
+          {latestEcho ? <div className="room-echo-whisper">{latestEcho.description}</div> : null}
+          {recall ? (
+            <div className="rounded-[28px] bg-white/40 p-4 text-sm leading-6 text-[#6b5b45] italic">
+              {recall.text}
+            </div>
+          ) : null}
           {selectedArtifact ? <ArtifactPopover artifact={selectedArtifact} onClose={() => setSelectedArtifact(null)} /> : null}
 
           <div className="relative z-10 flex h-full flex-col justify-between">
@@ -58,13 +76,13 @@ export function RoomView() {
               <div>
                 <p className="section-kicker">我的小我 · AI 内在小孩</p>
                 <h2 className="mt-3 max-w-xl text-5xl font-light leading-[0.95] tracking-[-0.08em] text-[#2e281f] md:text-7xl">
-                  养一个只属于你的 AI 小孩
+                  养一个会慢慢长大的小我
                 </h2>
                 <p className="mt-5 max-w-xl text-base leading-7 text-[#5f523f] md:text-lg">
-                  说一句话，它会立刻回应、长出气质，并生成你的“小我诞生卡”。
+                  给它一段材料。它不一定立刻长大，但房间会先替它轻轻回应。
                 </p>
                 <div className="mt-4 flex flex-wrap gap-2">
-                  {['AI 可配置', '即时养成', '一键分享'].map((label) => (
+                  {['AI 可配置', '房间先回应', '档案只沉淀'].map((label) => (
                     <span key={label} className="rounded-full border border-white/70 bg-white/55 px-3 py-1.5 text-xs text-[#6d604e] shadow-sm">{label}</span>
                   ))}
                 </div>
@@ -88,19 +106,19 @@ export function RoomView() {
                     placeholder="比如：你叫小我，希望你替我温柔地看世界"
                   />
                   <button className="primary-button" disabled={isSendingMessage} onClick={submit} type="button">
-                    {isSendingMessage ? '唤醒中' : '唤醒它'} <ArrowRight size={17} />
+                    {isSendingMessage ? '吸收中' : '放进房间'} <ArrowRight size={17} />
                   </button>
                 </div>
               ) : (
                 <div className="mt-5 flex flex-wrap gap-3">
                   <button className="primary-button" onClick={() => setView('chat')} type="button">
-                    继续对话 <ArrowRight size={17} />
+                    继续养成 <ArrowRight size={17} />
                   </button>
-                  <button className="secondary-button" onClick={() => setBirthOpen(true)} type="button">
+                  <button className="secondary-button" onClick={() => setBirthOpen(true)} type="button" disabled={!latestAlphaResult}>
                     生成诞生卡
                   </button>
                   <button className="secondary-button" onClick={() => setView('profile')} type="button">
-                    查看成长
+                    查看档案
                   </button>
                 </div>
               )}
@@ -117,13 +135,13 @@ export function RoomView() {
           />
 
           <div className="soft-card">
-            <p className="section-kicker">首次体验</p>
-            <h3 className="mt-2 text-2xl font-light">一句话就有变化</h3>
+            <p className="section-kicker">房间近况</p>
+            <h3 className="mt-2 text-2xl font-light">不是每句话都会长成档案</h3>
             <ol className="mt-5 space-y-3 text-sm leading-6 text-[#625541]">
-              <li>1. 它会回应你</li>
-              <li>2. 获得一个气质</li>
-              <li>3. 房间长出一个物件</li>
-              <li>4. 生成可分享诞生卡</li>
+              <li>有些话只是让光线动了一下。</li>
+              <li>有些会先变成临时物件。</li>
+              <li>真正沉淀的，才会进入档案。</li>
+              <li>偶尔，它会看见门外的路。</li>
             </ol>
             <div className="mt-5 h-2 overflow-hidden rounded-full bg-[#e0d4c3]">
               <div className="h-full rounded-full bg-gradient-to-r from-[#a9b9a8] via-[#e4bc78] to-[#ef9f86]" style={{ width: child.stage === '未成形' ? '24%' : child.stage === '依恋期' ? '48%' : child.stage === '探索期' ? '72%' : '94%' }} />
@@ -151,7 +169,7 @@ function RoomArtifactLayer({ artifacts, onSelect }: { artifacts: RoomArtifact[];
       {artifacts.map((artifact) => (
         <button
           key={artifact.id}
-          className={`room-artifact room-artifact-${artifact.kind}`}
+          className={`room-artifact room-artifact-${artifact.kind} ${artifact.temporary ? 'room-artifact-temporary' : ''}`}
           style={{ left: `${artifact.x}%`, top: `${artifact.y}%` }}
           onClick={() => onSelect(artifact)}
           type="button"
@@ -168,7 +186,7 @@ function ArtifactPopover({ artifact, onClose }: { artifact: RoomArtifact; onClos
   return (
     <div className="artifact-popover">
       <button className="artifact-close" onClick={onClose} type="button">×</button>
-      <p className="section-kicker">内化后的形状</p>
+      <p className="section-kicker">{artifact.temporary ? '房间里的回声' : '内化后的形状'}</p>
       <h3>{artifactIcon(artifact.kind)} {artifact.label}</h3>
       <p>{artifact.description}</p>
     </div>

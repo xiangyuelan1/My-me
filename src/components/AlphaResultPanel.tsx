@@ -18,12 +18,14 @@ export function AlphaResultPanel({ result, aiNotice, onOpenBirthCard, onViewGrow
           <Sparkles size={18} />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="section-kicker">刚刚发生了什么</p>
-          <h3>{result?.title ?? '正在生成回应'}</h3>
+          <p className="section-kicker">{result ? '沉淀结果' : '房间回声'}</p>
+          <h3>{result?.title ?? '房间有一点动静'}</h3>
           {result ? (
             <div className="mt-3 grid gap-2 text-sm leading-6 text-[#5f513f]">
-              <p>它获得了气质：<strong>{result.trait}</strong></p>
-              <p>房间长出了：<strong>{result.objectLabel}</strong></p>
+              <p>{result.visibleChange}</p>
+              <p>新气质：<strong>{result.trait}</strong></p>
+              <p>新物件：<strong>{result.objectLabel}</strong></p>
+              <p>成长记录：{result.growthRecord}</p>
               <p>{result.privacyNote}</p>
             </div>
           ) : null}
@@ -34,10 +36,10 @@ export function AlphaResultPanel({ result, aiNotice, onOpenBirthCard, onViewGrow
       {result ? (
         <div className="mt-5 flex flex-wrap gap-3">
           <button className="primary-button" onClick={onOpenBirthCard} type="button">
-            生成诞生卡 <Copy size={16} />
+            {result.nextAction} <Copy size={16} />
           </button>
           <button className="secondary-button" onClick={onViewGrowth} type="button">
-            看成长图谱 <ArrowRight size={16} />
+            看档案星图 <ArrowRight size={16} />
           </button>
         </div>
       ) : null}

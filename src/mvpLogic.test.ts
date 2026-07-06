@@ -1,7 +1,42 @@
 import { describe, expect, it } from 'vitest';
-import { createAlphaResult, inferObjectLabel } from './alphaLogic';
-import { absorbSignal, awakenChild, createGrowthSignal, deriveStage, initialState } from './mvpLogic';
-import { deriveDreamLocations, deriveMemoryEdges, deriveMemoryNodes, deriveRoomArtifacts } from './wonderDerivations';
+import type { AiGrowthResult } from './aiClient';
+import { createAlphaResult, createSignalFromAi, inferObjectLabel } from './alphaLogic';
+import { absorbSignal, awakenChild, createExploreSocialEvent, createGrowthSignal, createRoomEchoFromAi, deriveStage, initialState, updateChildByEcho } from './mvpLogic';
+import { deriveDreamLocations, deriveMemoryEdges, deriveMemoryNodes, deriveRoomArtifacts, deriveRoomEchoArtifacts } from './wonderDerivations';
+
+const aiResult: AiGrowthResult = {
+  responseKind: 'grown',
+  agentDecision: {
+    absorption: 'grown',
+    roomIntent: {
+      effect: 'stable_object',
+      objectLabel: '软灯',
+      atmosphere: '柔和',
+      visibleChange: '房间里多了一盏不刺眼的灯。',
+    },
+    profileIntent: {
+      trait: '温柔慢速表达',
+      visibility: 'persona',
+      record: '它学会了把靠近放慢。',
+    },
+    socialIntent: {
+      readiness: 'none',
+      publicTraits: [],
+      needsConsent: false,
+    },
+    boundary: '不复述原文，只保留抽象气质。',
+  },
+  transformationTitle: '它长出了一盏软灯',
+  visibleChange: '房间里多了一盏不刺眼的灯。',
+  newTrait: '温柔慢速表达',
+  type: 'style',
+  visibility: 'persona',
+  roomObject: '软灯',
+  growthRecord: '它学会了把靠近放慢。',
+  boundary: '不复述原文，只保留抽象气质。',
+  nextAction: '生成诞生卡',
+  shareText: '它带着柔和的光醒来。',
+};
 
 describe('mvpLogic', () => {
   it('根据消息和信号数量推导成长阶段', () => {
@@ -54,5 +89,55 @@ describe('mvpLogic', () => {
   it('Alpha 物件会从气质标签稳定推导', () => {
     expect(inferObjectLabel('偏爱温柔慢速表达')).toContain('软灯');
     expect(inferObjectLabel('想替你看看世界')).toContain('小窗');
+  });
+
+  it('只有 grown 结果适合创建成长信号', () => {
+    const signal = createSignalFromAi(aiResult, 'm-test', 18);
+
+    expect(signal.label).toBe('温柔慢速表达');
+    expect(signal.visibility).toBe('persona');
+  });
+
+  it('非 grown 结果会成为房间回声，不进入成长图谱', () => {
+    const placedResult = { ...aiResult, responseKind: 'placed' as const, transformationTitle: '它把纸页放在窗边' };
+    const echo = createRoomEchoFromAi(placedResult, 'm-test');
+    const artifacts = deriveRoomEchoArtifacts([echo]);
+    const child = updateChildByEcho(initialState.child, echo);
+
+    expect(echo.kind).toBe('placed');
+    expect(artifacts[0].temporary).toBe(true);
+    expect(child.traits).not.toContain(placedResult.newTrait);
+  });
+
+  it('explore 结果只生成抽象同类事件，不带用户原文', () => {
+    const exploreResult = {
+      ...aiResult,
+      responseKind: 'explore' as const,
+      agentDecision: {
+        ...aiResult.agentDecision,
+        absorption: 'explore' as const,
+        roomIntent: {
+          effect: 'path' as const,
+          objectLabel: '雾门',
+          atmosphere: '远光',
+          visibleChange: '门后出现了一点很远的光。',
+        },
+        profileIntent: undefined,
+        socialIntent: {
+          readiness: 'observe' as const,
+          publicTraits: ['安静观察'],
+          needsConsent: true,
+          sceneSeed: '雾门边出现了一条很浅的路。',
+        },
+      },
+      roomObject: '雾门',
+      growthRecord: '它想带着公开气质去门外看看。',
+    };
+    const echo = createRoomEchoFromAi(exploreResult, 'm-test');
+    const event = createExploreSocialEvent(exploreResult, echo.id);
+
+    expect(event.sourceEchoId).toBe(echo.id);
+    expect(event.summary).toContain('没有讲出你的原文');
+    expect(event.summary).not.toContain('m-test');
   });
 });

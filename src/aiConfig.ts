@@ -40,6 +40,10 @@ export function getCompletionUrl(baseUrl: string) {
   return normalized.endsWith('/chat/completions') ? normalized : `${normalized}/chat/completions`;
 }
 
+export function getProxiedCompletionUrl(baseUrl: string) {
+  return `/ai-proxy?url=${encodeURIComponent(getCompletionUrl(baseUrl))}`;
+}
+
 export function parseTemperature(value: string) {
   const trimmed = value.trim();
   if (!trimmed) return undefined;

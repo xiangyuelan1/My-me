@@ -8,8 +8,10 @@ export function WorldView() {
   const child = useMvpStore((state) => state.child);
   const socialChildren = useMvpStore((state) => state.socialChildren);
   const socialEvents = useMvpStore((state) => state.socialEvents);
+  const roomEchoes = useMvpStore((state) => state.roomEchoes);
   const giveSocialFeedback = useMvpStore((state) => state.giveSocialFeedback);
   const locations = useMemo(() => deriveDreamLocations(socialChildren), [socialChildren]);
+  const exploreEchoes = useMemo(() => roomEchoes.filter((echo) => echo.kind === 'explore').slice(-3), [roomEchoes]);
   const [selectedChild, setSelectedChild] = useState<SocialChild | null>(socialChildren[0] ?? null);
 
   return (
@@ -18,6 +20,12 @@ export function WorldView() {
         <p className="section-kicker">同类世界</p>
         <h2 className="mt-2 max-w-2xl text-5xl font-light leading-none tracking-[-0.08em]">观察它和其他小孩的互动</h2>
         <p className="mt-5 max-w-2xl text-sm leading-6 text-[#6d604e]">这里只展示公开气质和互动故事，不暴露用户私密内容。</p>
+        {exploreEchoes.length ? (
+          <div className="mt-5 rounded-[28px] border border-white/60 bg-white/40 p-4 text-sm leading-6 text-[#5f523f]">
+            <p className="section-kicker">新出现的路</p>
+            <p className="mt-2">{exploreEchoes.at(-1)?.description}</p>
+          </div>
+        ) : null}
 
         <div className="dream-map mt-8">
           {locations.map((location) => (

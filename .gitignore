@@ -11,6 +11,8 @@ node_modules
 dist
 dist-ssr
 *.local
+src/ai配置.txt
+.superpowers/
 
 # Docker local overrides
 compose.override.yml

@@ -6,6 +6,79 @@ export type RelationshipStage = '陌生期' | '朋友期' | '搭档期' | '羁�
 
 export type SignalVisibility = 'private' | 'persona' | 'public';
 
+export type ResponseKind = 'heard' | 'placed' | 'grown' | 'explore';
+
+export type SelfAspectAxis = 'relation' | 'emotion' | 'aesthetic' | 'boundary' | 'curiosity' | 'rhythm';
+
+export type AspectStage = 'seed' | 'brewing' | 'formed' | 'representing';
+
+export interface LifeFragment {
+  id: string;
+  rawContent: string;
+  privateSummary: string;
+  fragmentMood: string;
+  createdAt: string;
+  sourceType: 'text' | 'image' | 'voice' | 'link';
+  privacy: 'private';
+  processingState: ResponseKind | 'archived';
+  linkedEchoIds: string[];
+  linkedSignalIds: string[];
+  linkedAspectIds: string[];
+}
+
+export interface SelfAspect {
+  id: string;
+  axis: SelfAspectAxis;
+  label: string;
+  stage: AspectStage;
+  visibility: SignalVisibility;
+  strength: number;
+  evidenceFragmentIds: string[];
+  privateMeaning: string;
+  publicExpression: string;
+  roomManifestation: string;
+  socialExpression: string;
+  canRepresentUser: boolean;
+}
+
+export interface LittleSelfAgentDecision {
+  absorption: ResponseKind;
+  roomIntent: {
+    effect: 'glow' | 'temporary_object' | 'stable_object' | 'path';
+    objectLabel?: string;
+    atmosphere?: string;
+    visibleChange: string;
+  };
+  profileIntent?: {
+    trait: string;
+    visibility: SignalVisibility;
+    record: string;
+  };
+  socialIntent?: {
+    readiness: 'none' | 'observe' | 'greet' | 'visit';
+    publicTraits: string[];
+    needsConsent: boolean;
+    sceneSeed?: string;
+  };
+  lifeFragmentIntent?: {
+    saveRaw: boolean;
+    privateSummary: string;
+    fragmentMood: string;
+  };
+  selfAspectIntent?: {
+    action: 'none' | 'reinforce' | 'emerge';
+    axis: SelfAspectAxis;
+    label: string;
+    privateMeaning: string;
+    publicExpression: string;
+    canRepresentUser: boolean;
+    roomManifestation?: string;
+    socialExpression?: string;
+    visibility?: SignalVisibility;
+  };
+  boundary: string;
+}
+
 export interface BoundarySettings {
   socialOpenLevel: '安静观察' | '允许问候' | '允许互访';
   allowIntimacy: boolean;
@@ -35,15 +108,19 @@ export interface ConversationMessage {
   meta?: {
     source?: 'ai' | 'local';
     fallbackReason?: string;
+    responseKind?: ResponseKind;
   };
 }
 
 export interface AlphaAwakeningResult {
   id: string;
   title: string;
+  visibleChange: string;
   trait: string;
   objectLabel: string;
+  growthRecord: string;
   privacyNote: string;
+  nextAction: string;
   birthCardText: string;
   source: 'ai' | 'local';
   createdAt: string;
@@ -56,6 +133,16 @@ export interface GrowthSignal {
   sourceMessageId: string;
   visibility: SignalVisibility;
   strength: number;
+}
+
+export interface RoomEcho {
+  id: string;
+  kind: Exclude<ResponseKind, 'grown'>;
+  label: string;
+  description: string;
+  objectLabel?: string;
+  createdAt: string;
+  sourceMessageId: string;
 }
 
 export interface SocialChild {
@@ -74,6 +161,7 @@ export interface SocialEvent {
   impact: string;
   requiresCreatorFeedback: boolean;
   feedback?: 'like' | 'adjust' | 'tighten';
+  sourceEchoId?: string;
 }
 
 export interface HardwareEndpoint {
@@ -88,8 +176,12 @@ export interface MvpState {
   child: ChildProfile;
   messages: ConversationMessage[];
   growthSignals: GrowthSignal[];
+  roomEchoes: RoomEcho[];
+  lifeFragments: LifeFragment[];
+  selfAspects: SelfAspect[];
   socialChildren: SocialChild[];
   socialEvents: SocialEvent[];
+  sharedSymbols: string[];
   hardware: HardwareEndpoint;
   activeView: AppView;
   hasCompletedAwakening: boolean;

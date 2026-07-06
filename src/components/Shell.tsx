@@ -6,7 +6,7 @@ import { useMvpStore } from '@/store';
 
 const navItems: Array<{ view: AppView; label: string; icon: typeof Home }> = [
   { view: 'room', label: '房间', icon: Home },
-  { view: 'chat', label: '对话', icon: MessageCircle },
+  { view: 'chat', label: '养成', icon: MessageCircle },
   { view: 'profile', label: '档案', icon: Sparkles },
   { view: 'world', label: '同类', icon: UsersRound },
   { view: 'device', label: '实体', icon: Cable },

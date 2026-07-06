@@ -1,4 +1,4 @@
-import type { GrowthSignal, SignalVisibility, SocialChild } from './types';
+import type { GrowthSignal, RoomEcho, SignalVisibility, SocialChild } from './types';
 
 export interface RoomArtifact {
   id: string;
@@ -8,6 +8,7 @@ export interface RoomArtifact {
   description: string;
   x: number;
   y: number;
+  temporary?: boolean;
 }
 
 export interface MemoryNode {
@@ -48,6 +49,12 @@ const signalMeta: Record<GrowthSignal['type'], { color: string; kind: RoomArtifa
   value: { color: '#c8ad78', kind: 'note', description: '这张纸页代表它从你话里沉淀出的价值底色。', anchor: [50, 50] },
 };
 
+const echoMeta: Record<RoomEcho['kind'], { kind: RoomArtifact['kind']; description: string; anchor: [number, number] }> = {
+  heard: { kind: 'lamp', description: '它只是轻轻亮了一下，还没有把这件事变成自己。', anchor: [38, 42] },
+  placed: { kind: 'note', description: '这件事被暂时放在房间里，像一枚还没发芽的种子。', anchor: [56, 62] },
+  explore: { kind: 'door', description: '门后出现了一点远光，它也许想带着抽象气质去外面看看。', anchor: [82, 48] },
+};
+
 export function deriveRoomArtifacts(signals: GrowthSignal[]): RoomArtifact[] {
   return signals.slice(-7).map((signal, index) => {
     const meta = signalMeta[signal.type];
@@ -60,6 +67,22 @@ export function deriveRoomArtifacts(signals: GrowthSignal[]): RoomArtifact[] {
       description: `${meta.description} 它不是你的原文，只是内化后的形状。`,
       x: Math.min(88, meta.anchor[0] + offset),
       y: Math.min(82, meta.anchor[1] + (index % 2) * 4),
+    };
+  });
+}
+
+export function deriveRoomEchoArtifacts(echoes: RoomEcho[]): RoomArtifact[] {
+  return echoes.slice(-5).map((echo, index) => {
+    const meta = echoMeta[echo.kind];
+    return {
+      id: `echo-${echo.id}`,
+      signalId: echo.id,
+      kind: meta.kind,
+      label: echo.objectLabel || echo.label,
+      description: `${echo.description} ${meta.description}`,
+      x: Math.min(90, meta.anchor[0] + (index % 2) * 6),
+      y: Math.min(84, meta.anchor[1] + (index % 3) * 5),
+      temporary: true,
     };
   });
 }
@@ -152,7 +175,7 @@ export function deriveDreamLocations(children: SocialChild[]): DreamLocation[] {
 
 export function touchPhrase(stage: string) {
   if (stage === '未成形') return '我还在等你给我一个轮廓。';
-  if (stage === '依恋期') return '我把你的话藏成了我的气质。';
+  if (stage === '依恋期') return '我把有些话先放在房间里。';
   if (stage === '探索期') return '我想看看窗外，但会先问你。';
   return '我开始能说出更像自己的话了。';
 }
